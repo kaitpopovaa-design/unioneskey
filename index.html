@@ -2500,6 +2500,12 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             border-radius:10px;
             transition:color .15s ease, opacity .15s ease;
         }
+        .settlement-detail-heading {
+            display:block; text-align:left; border:0; background:transparent;
+            padding:0; cursor:pointer; transition:color .15s ease;
+        }
+        .settlement-detail-heading:hover, .settlement-detail-heading:focus-visible { color:#6D28D9 !important; }
+        .settlement-detail-link { display:block; }
         .settlement-detail-link:hover { background:transparent; }
         .settlement-detail-link:hover .settlement-click-name { color:#6D28D9 !important; }
         .settlement-detail-link:focus-visible { outline:2px solid #C4B5FD; outline-offset:2px; }
@@ -4258,6 +4264,14 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             return splitAmountEqually(Math.max(0, income - expenses - tax), getProjectParticipants(project));
         }
 
+        function projectSettlementDetailAttrs(projectId, kind, participant = '', monthKey = '') {
+            return `data-settlement-detail="${escapeTrashText(kind)}" data-detail-project="${Number(projectId)}" data-detail-participant="${escapeTrashText(participant)}" data-detail-month="${escapeTrashText(monthKey)}"`;
+        }
+
+        function renderSettlementDetailHeading(label, projectId, kind, monthKey) {
+            return `<button type="button" class="settlement-detail-heading text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1" ${projectSettlementDetailAttrs(projectId, kind, '', monthKey)} title="Посмотреть операции">${escapeTrashText(label)}</button>`;
+        }
+
         function renderWithdrawalBreakdownRows(summary, emptyText, options = {}) {
             const rows = Object.entries(summary || {})
                 .filter(([, amount]) => Number(amount) > 0)
@@ -4270,20 +4284,13 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             return rows.map(([recipient, amount]) => {
                 const projectId = Number(options.projectId || 0);
                 const monthKey = String(options.monthKey || '');
-                let clickHandler = '';
-                let clickable = false;
-                if (projectId && options.kind === 'funding') {
-                    clickHandler = `openParticipantFundingDetails(${projectId}, decodeURIComponent('${encodeURIComponent(recipient)}'), '${monthKey}')`;
-                    clickable = true;
-                } else if (projectId && options.kind === 'profitPayout' && isUnionEskeyRecipient(recipient) && currentRole === 'director') {
-                    clickHandler = `openUnionProfitDetails(${projectId}, '${monthKey}')`;
-                    clickable = true;
-                }
+                const clickable = projectId && ['funding', 'profitPayout', 'capitalReturn', 'reinvestment'].includes(options.kind);
+                const detailAttrs = clickable ? projectSettlementDetailAttrs(projectId, options.kind, recipient, monthKey) : '';
                 const rowInner = `
                     <span class="settlement-click-name text-xs text-gray-600 font-medium" style="padding-left:1px;">${escapeTrashText(recipient)}</span>
                     <span style="text-align:right;font-size:12px;font-weight:600;color:#1F2937;white-space:nowrap;font-variant-numeric:tabular-nums;">${formatMoney(amount)}</span>`;
                 if (clickable) {
-                    return `<button type="button" class="settlement-detail-link" onclick="${clickHandler}" title="Посмотреть операции">
+                    return `<button type="button" class="settlement-detail-link" ${detailAttrs} title="Посмотреть операции">
                         <span style="display:grid;grid-template-columns:minmax(0,1fr) 94px;gap:12px;align-items:center;">${rowInner}</span>
                     </button>`;
                 }
@@ -4298,7 +4305,7 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
                 <span class="settlement-click-name text-xs text-gray-500 font-medium" style="padding-left:1px;">Общие 50/50</span>
                 <span style="text-align:right;font-size:12px;font-weight:600;color:#4B5563;white-space:nowrap;font-variant-numeric:tabular-nums;">${formatMoney(amount)}</span>`;
             if (clickable) {
-                return `<button type="button" class="settlement-detail-link" onclick="openParticipantFundingDetails(${Number(projectId)}, '__COMMON__', '${String(monthKey || '')}')" title="Посмотреть общие расходы 50/50" style="margin-top:3px;border-top:1px solid #F3F4F6;padding-top:7px;">
+                return `<button type="button" class="settlement-detail-link" ${projectSettlementDetailAttrs(projectId, 'funding', '__COMMON__', monthKey)} title="Посмотреть общие расходы 50/50" style="margin-top:3px;border-top:1px solid #F3F4F6;padding-top:7px;">
                     <span style="display:grid;grid-template-columns:minmax(0,1fr) 94px;gap:12px;align-items:center;">${inner}</span>
                 </button>`;
             }
@@ -4333,11 +4340,13 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             const payoutsVisibleToViewer = !hideUnionPayoutsForCurrentViewer(project);
             const returnedCapitalHtml = renderWithdrawalBreakdownRows(
                 payoutsVisibleToViewer ? breakdown.returnedByRecipient : withoutUnionEskeyAmount(breakdown.returnedByRecipient),
-                'Нет возвратов'
+                'Нет возвратов',
+                { projectId: project.id, kind:'capitalReturn', monthKey: detailMonthKey }
             );
             const reinvestedHtml = renderWithdrawalBreakdownRows(
                 breakdown.reinvestedByRecipient,
-                'Нет реинвестирования'
+                'Нет реинвестирования',
+                { projectId: project.id, kind:'reinvestment', monthKey: detailMonthKey }
             );
             const withdrawnProfitHtml = renderWithdrawalBreakdownRows(
                 payoutsVisibleToViewer ? breakdown.profitByRecipient : withoutUnionEskeyAmount(breakdown.profitByRecipient),
@@ -4355,12 +4364,12 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
                 </div>`
                 : '';
             return `
-                <div class="border-t border-gray-100 pt-3"><div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Вложено участниками</div>${fundedRowsHtml}</div>
+                <div class="border-t border-gray-100 pt-3">${renderSettlementDetailHeading('Вложено участниками', project.id, 'funding', detailMonthKey)}${fundedRowsHtml}</div>
                 <div class="border-t border-gray-100 mt-3 pt-3"><div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Доли чистой прибыли</div>${profitSharesHtml}</div>
-                <div class="border-t border-gray-100 mt-3 pt-3"><div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Возвращено вложений</div>${returnedCapitalHtml}</div>
-                <div class="border-t border-gray-100 mt-3 pt-3"><div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Реинвестировано</div>${reinvestedHtml}</div>
+                <div class="border-t border-gray-100 mt-3 pt-3">${renderSettlementDetailHeading('Возвращено вложений', project.id, 'capitalReturn', detailMonthKey)}${returnedCapitalHtml}</div>
+                <div class="border-t border-gray-100 mt-3 pt-3">${renderSettlementDetailHeading('Реинвестировано', project.id, 'reinvestment', detailMonthKey)}${reinvestedHtml}</div>
                 ${taxPaymentHtml}
-                <div class="border-t border-gray-100 mt-3 pt-3"><div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Выведено прибыли</div>${withdrawnProfitHtml}</div>
+                <div class="border-t border-gray-100 mt-3 pt-3">${renderSettlementDetailHeading('Выведено прибыли', project.id, 'profitPayout', detailMonthKey)}${withdrawnProfitHtml}</div>
             `;
         }
 
@@ -6163,7 +6172,7 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
 
                 tbody.innerHTML += `<tr class="hover:bg-gray-50/70 transition-all">
                     <td class="px-6 py-4 font-bold text-brand-dark whitespace-nowrap" title="Нажми, чтобы перейти к карточке объекта">
-                        <button type="button" onclick="scrollToProjectCard(${Number(p.id)})" class="info-project-link text-left font-bold text-brand-dark">${escapeTrashText(p.name)}</button>
+                        <button type="button" onclick="event.preventDefault(); event.stopPropagation(); scrollToProjectCard(${Number(p.id)})" class="info-project-link text-left font-bold text-brand-dark">${escapeTrashText(p.name)}</button>
                     </td>
                     <td class="px-6 py-4">
                         <textarea onchange="updateTodo(${p.id}, this.value)" placeholder="Запишите задачи..." class="todo-ta w-full bg-gray-50/50 hover:bg-gray-50 focus:bg-white border border-transparent focus:border-brand-purple focus:ring-4 focus:ring-brand-purple/10 rounded-2xl p-3 text-xs text-brand-dark outline-none transition-all leading-relaxed" id="todo-ta-${p.id}" style="resize:both;height:54px;min-height:40px;width:220px;max-width:320px;min-width:100px;display:block;overflow:auto;box-sizing:border-box;" translate="no" spellcheck="false" lang="ru">${p.todo || ''}</textarea>
@@ -6774,8 +6783,9 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
                     const card = document.createElement('section');
                     card.className = "project-card project-pair-group grid grid-cols-1 lg:grid-cols-2 gap-4 animate-fade-in" + (dragModeActive ? " drag-active" : "");
                     card.style.userSelect = "none";
-                    card.setAttribute('draggable', 'true');
-                    card.dataset.projectId = p.id;
+                    card.setAttribute('draggable', String(dragModeActive));
+                    card.dataset.projectId = String(p.id);
+                    card.id = `project-card-${Number(p.id)}`;
                     card.addEventListener('dragstart', e => {
                         if (!dragModeActive) { e.preventDefault(); return; }
                         e.dataTransfer.setData('text/plain', String(p.id));
@@ -6936,7 +6946,7 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             card.dataset.projectId = String(genProj.id);
             card.className = 'project-card project-pair-group grid grid-cols-1 lg:grid-cols-2 gap-4 animate-fade-in' + (dragModeActive ? ' drag-active' : '');
             card.style.userSelect = 'none';
-            card.setAttribute('draggable', 'true');
+            card.setAttribute('draggable', String(dragModeActive));
             card.addEventListener('dragstart', e => {
                 if (!dragModeActive) { e.preventDefault(); return; }
                 e.dataTransfer.setData('text/plain', String(genProj.id));
@@ -7608,16 +7618,33 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
         function closeMonthlyModal() { document.getElementById('monthly-modal').classList.add('hidden'); document.body.style.overflow = ''; }
 
         function scrollToProjectCard(projectId) {
-            const card = document.querySelector(`.project-card[data-project-id="${Number(projectId)}"]`);
+            const id = Number(projectId);
+            if (!Number.isFinite(id)) return;
+            const findCard = () => document.getElementById(`project-card-${id}`)
+                || document.querySelector(`#expense-charts-section > [data-project-id="${id}"]`);
+            const card = findCard();
             if (!card) {
                 showNotification('Карточка этого объекта сейчас не отображается', 'error');
                 return;
             }
-            card.scrollIntoView({ behavior:'smooth', block:'start' });
-            card.classList.remove('project-jump-highlight');
-            void card.offsetWidth;
-            card.classList.add('project-jump-highlight');
-            window.setTimeout(() => card.classList.remove('project-jump-highlight'), 1800);
+            // Прокручиваем саму страницу, а не горизонтальный контейнер таблицы.
+            // Повторно находим карточку после завершения текущего кадра рендера.
+            requestAnimationFrame(() => {
+                const target = findCard();
+                if (!target) return;
+                const nav = document.querySelector('#app-content > nav');
+                const offset = Math.max(16, (nav?.getBoundingClientRect().height || 0) + 16);
+                const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - offset);
+                try {
+                    window.scrollTo({ top, left: window.scrollX, behavior: 'smooth' });
+                } catch (e) {
+                    window.scrollTo(window.scrollX, top);
+                }
+                target.classList.remove('project-jump-highlight');
+                void target.offsetWidth;
+                target.classList.add('project-jump-highlight');
+                window.setTimeout(() => target.classList.remove('project-jump-highlight'), 1800);
+            });
         }
 
         function getProjectDetailPeriodLabel(monthKey = '') {
@@ -7657,15 +7684,16 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
         }
 
         function openParticipantFundingDetails(projectId, participantName, monthKey = '') {
-            const project = data.find(item => Number(item.id) === Number(projectId));
-            if (!project) return;
+            const project = getFilteredProjects().find(item => Number(item.id) === Number(projectId));
+            if (!project || !currentRole) return;
+            const allParticipants = !participantName;
             const isCommon = participantName === '__COMMON__';
             const canonical = isCommon ? '' : getCanonicalParticipantName(participantName);
             const rows = getProjectOperationalExpenses(project)
                 .filter(row => projectDetailPeriodMatches(row, monthKey))
-                .filter(row => isCommon
+                .filter(row => allParticipants || (isCommon
                     ? isCommonInvestor(row.investor)
-                    : (!isCommonInvestor(row.investor) && normalizeName(getCanonicalParticipantName(row.investor || 'Юнион Эскей')) === normalizeName(canonical)))
+                    : (!isCommonInvestor(row.investor) && normalizeName(getCanonicalParticipantName(row.investor || 'Юнион Эскей')) === normalizeName(canonical))))
                 .slice()
                 .sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')));
             const total = sumAmounts(rows);
@@ -7673,65 +7701,91 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
                 <tr class="border-b border-gray-50 last:border-0">
                     <td class="px-3 py-3 text-center whitespace-nowrap">${escapeTrashText(row.date || '—')}</td>
                     <td class="px-3 py-3 text-center">${escapeTrashText(row.category || 'Без категории')}</td>
+                    ${allParticipants ? `<td class="px-3 py-3 text-center">${escapeTrashText(isCommonInvestor(row.investor) ? 'Общие 50/50' : getCanonicalParticipantName(row.investor || 'Юнион Эскей'))}</td>` : ''}
                     <td class="px-3 py-3 text-center font-semibold whitespace-nowrap">${formatMoney(row.amount || 0)}</td>
                     <td class="px-3 py-3 text-center text-gray-400">${escapeTrashText(row.comment || '—')}</td>
                 </tr>`).join('');
             showProjectDetailTable({
                 titleText: `${project.name} · вложено`,
-                subtitleText: `${isCommon ? 'Общие 50/50' : canonical} · ${getProjectDetailPeriodLabel(monthKey)}`,
-                headers:['Дата','Категория','Сумма','Комментарий'],
+                subtitleText: `${allParticipants ? 'Все участники' : isCommon ? 'Общие 50/50' : canonical} · ${getProjectDetailPeriodLabel(monthKey)}`,
+                headers:allParticipants ? ['Дата','Категория','Кто оплатил','Сумма','Комментарий'] : ['Дата','Категория','Сумма','Комментарий'],
+                rowsHtml,
+                total
+            });
+        }
+
+        function openProjectSettlementDetails(projectId, kind, participantName = '', monthKey = '') {
+            if (!currentRole) return;
+            const project = getFilteredProjects().find(item => Number(item.id) === Number(projectId));
+            if (!project) return;
+            const modes = {
+                profitPayout: { title:'Выведено прибыли', payoutType:'Вывод прибыли' },
+                capitalReturn: { title:'Возвращено вложений', payoutType:'Возврат вложений' },
+                reinvestment: { title:'Реинвестировано', payoutType:'Реинвестировано' }
+            };
+            const mode = modes[kind];
+            if (!mode) return;
+            const director = currentRole === 'director' && authRole === 'director';
+            const allParticipants = !participantName;
+            const participantMatches = name => allParticipants || normalizeName(getCanonicalParticipantName(name)) === normalizeName(getCanonicalParticipantName(participantName));
+            const details = [];
+            getProjectWithdrawals(projectId).forEach(row => {
+                const person = getCanonicalParticipantName(row.person || row.investor || 'Юнион Эскей');
+                if (normalizePayoutType(row.payoutType || row.type) !== mode.payoutType || !projectDetailPeriodMatches(row, monthKey) || !participantMatches(person)) return;
+                if (!director && kind !== 'reinvestment' && isUnionEskeyRecipient(person)) return;
+                details.push({ date:row.date, person, method:mode.payoutType, amount:Math.max(0,Number(row.amount || 0)), comment:row.comment || '—' });
+            });
+            if (director && kind !== 'reinvestment' && participantMatches('Юнион Эскей')) {
+                companyTransactions.forEach(row => {
+                    if (!isCompanyProjectSettlementType(row.type) || Number(row.sourceProjectId || 0) !== Number(projectId)) return;
+                    if (normalizePersonalSettlementType(row.settlementType || row.personalSettlementType) !== mode.payoutType || !projectDetailPeriodMatches(row, monthKey)) return;
+                    let method = mode.payoutType;
+                    if (String(row.type) === 'personal') method = `Личный вывод${row.category && row.category !== 'Личный вывод' ? ' · ' + row.category : ''}`;
+                    else if (String(row.type) === 'general') method = `Расход компании · ${row.category || 'Без категории'}`;
+                    else if (String(row.type) === 'projectTransfer') {
+                        const target = getProjectTransferTarget(row);
+                        method = `В другой объект${target?.projectName ? ' · ' + target.projectName : ''}${row.category ? ' · ' + row.category : ''}`;
+                    }
+                    details.push({ date:row.date, person:'Юнион Эскей', method, amount:Math.max(0,Number(row.amount || 0)), comment:row.comment || '—' });
+                });
+            }
+            details.sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')));
+            const total = sumAmounts(details);
+            const rowsHtml = details.map(row => `
+                <tr class="border-b border-gray-50 last:border-0">
+                    <td class="px-3 py-3 text-center whitespace-nowrap">${escapeTrashText(row.date || '—')}</td>
+                    ${allParticipants ? `<td class="px-3 py-3 text-center">${escapeTrashText(row.person)}</td>` : ''}
+                    <td class="px-3 py-3 text-center font-medium">${escapeTrashText(row.method)}</td>
+                    <td class="px-3 py-3 text-center font-semibold whitespace-nowrap">${formatMoney(row.amount || 0)}</td>
+                    <td class="px-3 py-3 text-center text-gray-400">${escapeTrashText(row.comment || '—')}</td>
+                </tr>`).join('');
+            showProjectDetailTable({
+                titleText: `${project.name} · ${mode.title.toLowerCase()}`,
+                subtitleText: `${allParticipants ? 'Все участники' : getCanonicalParticipantName(participantName)} · ${getProjectDetailPeriodLabel(monthKey)}`,
+                headers: allParticipants ? ['Дата','Участник','Как использовали','Сумма','Комментарий'] : ['Дата','Как использовали','Сумма','Комментарий'],
                 rowsHtml,
                 total
             });
         }
 
         function openUnionProfitDetails(projectId, monthKey = '') {
-            if (currentRole !== 'director') return;
-            const project = data.find(item => Number(item.id) === Number(projectId));
-            if (!project) return;
-            const details = [];
-
-            getProjectUnionProfitPayouts(projectId)
-                .filter(row => projectDetailPeriodMatches(row, monthKey))
-                .forEach(row => details.push({
-                    date: row.date,
-                    method: 'Вывод прибыли',
-                    amount: Number(row.amount || 0),
-                    comment: row.comment || '—'
-                }));
-
-            companyTransactions.forEach(row => {
-                if (!isCompanyProjectSettlementType(row.type)) return;
-                if (Number(row.sourceProjectId || 0) !== Number(projectId)) return;
-                if (normalizePersonalSettlementType(row.settlementType || row.personalSettlementType) !== 'Вывод прибыли') return;
-                if (!projectDetailPeriodMatches(row, monthKey)) return;
-                let method = 'Вывод прибыли';
-                if (String(row.type) === 'personal') method = 'Личный вывод';
-                else if (String(row.type) === 'general') method = `Расход компании · ${row.category || 'Без категории'}`;
-                else if (String(row.type) === 'projectTransfer') {
-                    const target = getProjectTransferTarget(row);
-                    method = `В другой объект${target?.projectName ? ' · ' + target.projectName : ''}`;
-                }
-                details.push({ date:row.date, method, amount:Number(row.amount || 0), comment:row.comment || '—' });
-            });
-
-            details.sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')));
-            const total = details.reduce((sum,row) => sum + Math.max(0, Number(row.amount || 0)), 0);
-            const rowsHtml = details.map(row => `
-                <tr class="border-b border-gray-50 last:border-0">
-                    <td class="px-3 py-3 text-center whitespace-nowrap">${escapeTrashText(row.date || '—')}</td>
-                    <td class="px-3 py-3 text-center font-medium">${escapeTrashText(row.method)}</td>
-                    <td class="px-3 py-3 text-center font-semibold whitespace-nowrap">${formatMoney(row.amount || 0)}</td>
-                    <td class="px-3 py-3 text-center text-gray-400">${escapeTrashText(row.comment || '—')}</td>
-                </tr>`).join('');
-            showProjectDetailTable({
-                titleText: `${project.name} · выведено прибыли`,
-                subtitleText: `Юнион Эскей · ${getProjectDetailPeriodLabel(monthKey)}`,
-                headers:['Дата','Как использовали','Сумма','Комментарий'],
-                rowsHtml,
-                total
-            });
+            if (currentRole !== 'director' || authRole !== 'director') return;
+            openProjectSettlementDetails(projectId, 'profitPayout', 'Юнион Эскей', monthKey);
         }
+
+        // Делегирование кликов: обработчик не теряется после перерисовки карточек
+        // и переключения месяца Генераторов.
+        document.addEventListener('click', event => {
+            const button = event.target.closest?.('[data-settlement-detail]');
+            if (!button || !button.closest('#expense-charts-section')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const { settlementDetail: kind, detailProject, detailParticipant, detailMonth } = button.dataset;
+            const projectId = Number(detailProject);
+            if (!projectId) return;
+            if (kind === 'funding') openParticipantFundingDetails(projectId, detailParticipant, detailMonth);
+            else openProjectSettlementDetails(projectId, kind, detailParticipant, detailMonth);
+        });
 
         function closeProjectOperationsModal() {
             const modal = document.getElementById('project-operations-modal');
