@@ -2720,6 +2720,14 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             visibility: visible;
             transform: translateY(0);
         }
+
+        [data-dashboard-detail] .stat-card-label:hover .stat-card-hint { opacity:0; visibility:hidden; }
+        [data-dashboard-detail] .stat-card-help-icon:hover + .stat-card-hint,
+        [data-dashboard-detail] .stat-card-label.is-open .stat-card-hint { opacity:1; visibility:visible; transform:translateY(0); }
+        .settlement-detail-link { margin:0; padding:4px 0; position:relative; pointer-events:auto; }
+        .settlement-detail-link:hover span { color:#6D28D9 !important; }
+        .project-scope-select { font-size:12px; font-weight:600; padding:7px 10px; border:1px solid #E5E7EB; border-radius:10px; background:white; color:#6B7280; max-width:100%; }
+        .project-scope-select:focus-visible { outline:2px solid #C4B5FD; }
     </style>
 </head>
 <body class="bg-brand-light text-brand-dark font-sans min-h-screen notranslate" translate="no">
@@ -2813,9 +2821,15 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
 
             <!-- ГЛАВНАЯ ТАБЛИЦА С ЗАЩИТОЙ ОТ СЪЕЗЖАНИЯ -->
             <div class="bg-white rounded-[2rem] border border-gray-100 shadow-soft animate-fade-in">
-                <div class="p-5 sm:p-6 border-b flex justify-between items-center">
+                <div class="p-5 sm:p-6 border-b flex justify-between items-center flex-wrap gap-3">
                     <h3 class="text-base font-bold text-brand-dark">Информационная панель</h3>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <select id="project-scope-select" class="project-scope-select" aria-label="Показывать объекты" onchange="setProjectDisplayScope(this.value)">
+                            <option value="active">Активные</option>
+                            <option value="archive">Завершённые</option>
+                            <option value="all">Все объекты</option>
+                        </select>
+                        <select id="project-archive-year" class="project-scope-select hidden" aria-label="Год последней операции" title="Год последней операции, а не дата закрытия договора" onchange="setProjectArchiveYear(this.value)"><option value="all">Все годы</option></select>
                         <button id="btn-add-project" onclick="openAddProjectModal()" class="px-4 py-2 bg-transparent border-2 border-[#C4B5FD]/60 text-gray-800 font-semibold rounded-xl text-sm hidden transition-all hover:border-[#A78BFA] hover:shadow-[0_0_8px_rgba(196,181,253,0.35)]">+ Объект</button>
                     </div>
                 </div>
@@ -2913,9 +2927,9 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
                         </div>
                         <p id="total-revenue" class="text-lg sm:text-xl font-bold text-gray-800 truncate">0 ₽</p>
                     </div>
-                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" onclick="if(!event.target.closest('.stat-card-label')) openDashboardBreakdown('directExpenses')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по объектам">
-                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-expanded="false" onclick="toggleStatCardHint(this)" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleStatCardHint(this); }">
-                            <span>Прямые затраты</span><span class="stat-card-help-icon" aria-hidden="true">i</span>
+                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" data-dashboard-detail="directExpenses" onclick="if(!event.target.closest('.stat-card-help-icon')) openDashboardBreakdown('directExpenses')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по объектам">
+                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-label="Открыть расшифровку" onkeydown="if(event.target===this && (event.key==='Enter' || event.key===' ')) { event.preventDefault(); openDashboardBreakdown(this.parentElement.dataset.dashboardDetail); }">
+                            <span>Прямые затраты</span><span class="stat-card-help-icon" role="button" tabindex="0" aria-label="Пояснение показателя" onclick="event.stopPropagation(); toggleStatCardHint(this.parentElement)" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); event.stopPropagation(); toggleStatCardHint(this.parentElement); }">i</span>
                             <span class="stat-card-hint" role="tooltip">Все операционные расходы по объектам за выбранный период. Выплаты участникам, фактическая уплата налогов и траты компании сюда не входят. Нажми на плашку, чтобы увидеть разбивку по объектам.</span>
                         </div>
                         <p id="direct-expense" class="text-lg sm:text-xl font-bold text-gray-800 truncate">0 ₽</p>
@@ -2934,30 +2948,30 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
                         </div>
                         <p id="projects-net-profit" class="text-lg sm:text-xl font-bold text-gray-800 truncate">0 ₽</p>
                     </div>
-                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" onclick="if(!event.target.closest('.stat-card-label')) openDashboardBreakdown('unionInvested')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по объектам">
-                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-expanded="false" onclick="toggleStatCardHint(this)" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleStatCardHint(this); }">
-                            <span>Оплачено Юнион</span><span class="stat-card-help-icon" aria-hidden="true">i</span>
+                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" data-dashboard-detail="unionInvested" onclick="if(!event.target.closest('.stat-card-help-icon')) openDashboardBreakdown('unionInvested')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по объектам">
+                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-label="Открыть расшифровку" onkeydown="if(event.target===this && (event.key==='Enter' || event.key===' ')) { event.preventDefault(); openDashboardBreakdown(this.parentElement.dataset.dashboardDetail); }">
+                            <span>Оплачено Юнион</span><span class="stat-card-help-icon" role="button" tabindex="0" aria-label="Пояснение показателя" onclick="event.stopPropagation(); toggleStatCardHint(this.parentElement)" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); event.stopPropagation(); toggleStatCardHint(this.parentElement); }">i</span>
                             <span class="stat-card-hint" role="tooltip">Прямые расходы объектов, фактически профинансированные Юнион Эскей. В расходах «Общие 50/50» сюда относится половина суммы. Нажми на плашку, чтобы увидеть разбивку по объектам.</span>
                         </div>
                         <p id="union-direct-expense" class="text-lg sm:text-xl font-bold text-gray-800 truncate">0 ₽</p>
                     </div>
-                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" onclick="if(!event.target.closest('.stat-card-label')) openDashboardBreakdown('invested')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по партнерам">
-                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-expanded="false" onclick="toggleStatCardHint(this)" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleStatCardHint(this); }">
-                            <span>Оплачено партнерами</span><span class="stat-card-help-icon" aria-hidden="true">i</span>
+                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" data-dashboard-detail="invested" onclick="if(!event.target.closest('.stat-card-help-icon')) openDashboardBreakdown('invested')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по партнерам">
+                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-label="Открыть расшифровку" onkeydown="if(event.target===this && (event.key==='Enter' || event.key===' ')) { event.preventDefault(); openDashboardBreakdown(this.parentElement.dataset.dashboardDetail); }">
+                            <span>Оплачено партнерами</span><span class="stat-card-help-icon" role="button" tabindex="0" aria-label="Пояснение показателя" onclick="event.stopPropagation(); toggleStatCardHint(this.parentElement)" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); event.stopPropagation(); toggleStatCardHint(this.parentElement); }">i</span>
                             <span class="stat-card-hint" role="tooltip">Сколько прямых расходов объектов оплатили партнеры за выбранный период. Нажми на плашку, чтобы увидеть разбивку по людям.</span>
                         </div>
                         <p id="partner-direct-expense" class="text-lg sm:text-xl font-bold text-gray-800 truncate">0 ₽</p>
                     </div>
-                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" onclick="if(!event.target.closest('.stat-card-label')) openDashboardBreakdown('returned')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по партнерам">
-                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-expanded="false" onclick="toggleStatCardHint(this)" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleStatCardHint(this); }">
-                            <span>Возвращено вложений</span><span class="stat-card-help-icon" aria-hidden="true">i</span>
+                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" data-dashboard-detail="returned" onclick="if(!event.target.closest('.stat-card-help-icon')) openDashboardBreakdown('returned')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по партнерам">
+                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-label="Открыть расшифровку" onkeydown="if(event.target===this && (event.key==='Enter' || event.key===' ')) { event.preventDefault(); openDashboardBreakdown(this.parentElement.dataset.dashboardDetail); }">
+                            <span>Возвращено вложений</span><span class="stat-card-help-icon" role="button" tabindex="0" aria-label="Пояснение показателя" onclick="event.stopPropagation(); toggleStatCardHint(this.parentElement)" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); event.stopPropagation(); toggleStatCardHint(this.parentElement); }">i</span>
                             <span class="stat-card-hint" role="tooltip">Фактически возвращенные партнерам вложения. Историческая сумма того, кто сколько оплатил, от этого не уменьшается. Нажми на плашку для разбивки.</span>
                         </div>
                         <p id="partner-capital-returned" class="text-lg sm:text-xl font-bold text-gray-800 truncate">0 ₽</p>
                     </div>
-                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" onclick="if(!event.target.closest('.stat-card-label')) openDashboardBreakdown('profit')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по партнерам">
-                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-expanded="false" onclick="toggleStatCardHint(this)" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleStatCardHint(this); }">
-                            <span>Выплачено прибыли партнерам</span><span class="stat-card-help-icon" aria-hidden="true">i</span>
+                    <div class="bg-transparent p-4 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#C4B5FD]/60 transition-all hover:border-[#A78BFA] hover:shadow-[0_0_12px_rgba(196,181,253,0.4)]" data-dashboard-detail="profit" onclick="if(!event.target.closest('.stat-card-help-icon')) openDashboardBreakdown('profit')" style="cursor:pointer;user-select:none;" title="Нажми, чтобы посмотреть по партнерам">
+                        <div class="stat-card-label text-gray-500/70 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mb-1" tabindex="0" role="button" aria-label="Открыть расшифровку" onkeydown="if(event.target===this && (event.key==='Enter' || event.key===' ')) { event.preventDefault(); openDashboardBreakdown(this.parentElement.dataset.dashboardDetail); }">
+                            <span>Выплачено прибыли партнерам</span><span class="stat-card-help-icon" role="button" tabindex="0" aria-label="Пояснение показателя" onclick="event.stopPropagation(); toggleStatCardHint(this.parentElement)" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); event.stopPropagation(); toggleStatCardHint(this.parentElement); }">i</span>
                             <span class="stat-card-hint" role="tooltip">Сколько чистой прибыли по объектам партнеры уже получили за выбранный период. Возврат вложений сюда не входит. Нажми на плашку для разбивки.</span>
                         </div>
                         <p id="partner-profit-paid" class="text-lg sm:text-xl font-bold text-gray-800 truncate">0 ₽</p>
@@ -4265,7 +4279,7 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
         }
 
         function projectSettlementDetailAttrs(projectId, kind, participant = '', monthKey = '') {
-            return `data-settlement-detail="${escapeTrashText(kind)}" data-detail-project="${Number(projectId)}" data-detail-participant="${escapeTrashText(participant)}" data-detail-month="${escapeTrashText(monthKey)}"`;
+            return `onclick="handleSettlementDetail(this,event)" data-settlement-detail="${escapeTrashText(kind)}" data-detail-project="${Number(projectId)}" data-detail-participant="${escapeTrashText(participant)}" data-detail-month="${escapeTrashText(monthKey)}"`;
         }
 
         function renderSettlementDetailHeading(label, projectId, kind, monthKey) {
@@ -4386,8 +4400,8 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
         function refreshGeneratorsCard() {
             const container = document.getElementById('expense-charts-section');
             if (!container) return;
-            const genProj = getFilteredProjects().find(p => String(p.name).toLowerCase().includes('генератор'));
-            if (!genProj) return;
+            const genProj = getDisplayedProjects().find(p => String(p.name).toLowerCase().includes('генератор'));
+            if (!genProj) { document.getElementById('generators-monthly-card')?.remove(); return; }
             // Сохраняем позицию старой карточки
             const old = document.getElementById('generators-monthly-card');
             const oldIndex = old ? Array.from(container.children).indexOf(old) : -1;
@@ -5290,6 +5304,41 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             return [...active, ...done];
         }
 
+        let projectDisplayScope = 'active';
+        let projectArchiveYear = 'all';
+
+        function getProjectLastActivityYear(project) {
+            const operations = [...(project.incomes || []), ...(project.expenses || []), ...getProjectWithdrawals(project.id),
+                ...companyTransactions.filter(t => Number(t.sourceProjectId || 0) === Number(project.id))];
+            const years = operations.map(t => getYearMonth(String(t.date || '')).slice(0,4)).filter(y => /^\d{4}$/.test(y)).sort();
+            return years.length ? years[years.length-1] : 'unknown';
+        }
+        function getDisplayedProjects() {
+            const projects = getFilteredProjects();
+            if (projectDisplayScope === 'all') return projects;
+            if (projectDisplayScope === 'active') return projects.filter(p => p.status !== 'Завершено');
+            return projects.filter(p => p.status === 'Завершено' && (projectArchiveYear === 'all' || getProjectLastActivityYear(p) === projectArchiveYear));
+        }
+        function syncProjectDisplayControls() {
+            const scope = document.getElementById('project-scope-select');
+            const year = document.getElementById('project-archive-year');
+            if (scope) scope.value = projectDisplayScope;
+            if (!year) return;
+            const years = [...new Set(getFilteredProjects().filter(p => p.status === 'Завершено').map(getProjectLastActivityYear))].sort().reverse();
+            if (projectArchiveYear !== 'all' && !years.includes(projectArchiveYear)) projectArchiveYear = 'all';
+            year.replaceChildren(new Option('Все годы', 'all'), ...years.map(y => new Option(y === 'unknown' ? 'Без даты операций' : y + ' · последняя операция', y)));
+            year.value = projectArchiveYear;
+            year.classList.toggle('hidden', projectDisplayScope !== 'archive');
+        }
+        function setProjectDisplayScope(value) {
+            projectDisplayScope = ['active','archive','all'].includes(value) ? value : 'active';
+            renderTable(); renderCharts();
+        }
+        function setProjectArchiveYear(value) {
+            projectArchiveYear = value;
+            renderTable(); renderCharts();
+        }
+
         // Защита от случайных дублей: одинаковые операции, отправленные почти
         // одновременно, получают один и тот же requestId. Apps Script хранит этот ID
         // вместе со строкой и повторно ту же операцию уже не добавляет.
@@ -6024,7 +6073,8 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
         }
 
         function openDashboardBreakdown(kind) {
-            if (currentRole !== 'director') return;
+            if (currentRole !== 'director' || authRole !== 'director') return;
+            document.querySelectorAll('.stat-card-label.is-open').forEach(el => { el.classList.remove('is-open'); el.setAttribute('aria-expanded','false'); });
             const titles = {
                 directExpenses: 'Прямые затраты',
                 unionInvested: 'Оплачено Юнион',
@@ -6070,7 +6120,9 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             const tbody = document.getElementById('table-body');
             if (!tbody) return;
             tbody.innerHTML = '';
-            const filtered = getFilteredProjects();
+            syncProjectDisplayControls();
+            const filtered = getDisplayedProjects();
+            if (!filtered.length) tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-8 text-center text-sm text-gray-400">Нет объектов для выбранного фильтра</td></tr>';
             let totalContract = 0, totalFactPaid = 0, totalFactCost = 0;
 
             filtered.forEach(p => {
@@ -6341,6 +6393,14 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             // При первом открытии сразу подставляем текущий месяц и квартал,
             // а не зашитый в разметке предыдущий месяц. Дальше выбор пользователя сохраняется.
             if (type !== 'all' && !dashPeriodControlsInitialized) {
+                const menu = document.getElementById('dd-year-menu');
+                if (menu) {
+                    const nowYear = new Date().getFullYear();
+                    const years = new Set([nowYear-1, nowYear, nowYear+1, 2025, 2026, 2027]);
+                    const rows = [...data.flatMap(p => [...(p.expenses || []), ...(p.incomes || []), ...getProjectWithdrawals(p.id)]), ...companyTransactions];
+                    rows.forEach(row => { const y = getYearMonth(String(row.date || '')).slice(0,4); if (/^\d{4}$/.test(y)) years.add(Number(y)); });
+                    menu.innerHTML = [...years].sort((a,b)=>a-b).map(y => `<button class="modal-dd-item" onclick="selectPeriodDD('year','${y}','${y}')" type="button">${y}</button>`).join('');
+                }
                 const now = new Date();
                 const month = now.getMonth() + 1;
                 const quarter = Math.floor(now.getMonth() / 3) + 1;
@@ -6773,7 +6833,7 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             const container = document.getElementById('expense-charts-section');
             if (container) {
                 container.innerHTML = '';
-                filtered.forEach(p => {
+                getDisplayedProjects().forEach(p => {
                     // Генераторы рендерятся на своём месте в порядке cardOrder
                     if (String(p.name).toLowerCase().includes('генератор')) {
                         renderGeneratorsCard(container, p);
@@ -7731,7 +7791,8 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             const details = [];
             getProjectWithdrawals(projectId).forEach(row => {
                 const person = getCanonicalParticipantName(row.person || row.investor || 'Юнион Эскей');
-                if (normalizePayoutType(row.payoutType || row.type) !== mode.payoutType || !projectDetailPeriodMatches(row, monthKey) || !participantMatches(person)) return;
+                const matchesKind = kind === 'profitPayout' ? isProfitPayout(row) : kind === 'capitalReturn' ? isCapitalReturn(row) : isReinvestment(row);
+                if (!matchesKind || !projectDetailPeriodMatches(row, monthKey) || !participantMatches(person)) return;
                 if (!director && kind !== 'reinvestment' && isUnionEskeyRecipient(person)) return;
                 details.push({ date:row.date, person, method:mode.payoutType, amount:Math.max(0,Number(row.amount || 0)), comment:row.comment || '—' });
             });
@@ -7773,19 +7834,14 @@ button, input:where([type='button'], [type='reset'], [type='submit']), ::file-se
             openProjectSettlementDetails(projectId, 'profitPayout', 'Юнион Эскей', monthKey);
         }
 
-        // Делегирование кликов: обработчик не теряется после перерисовки карточек
-        // и переключения месяца Генераторов.
-        document.addEventListener('click', event => {
-            const button = event.target.closest?.('[data-settlement-detail]');
-            if (!button || !button.closest('#expense-charts-section')) return;
-            event.preventDefault();
-            event.stopPropagation();
+        function handleSettlementDetail(button, event) {
+            if (event) { event.preventDefault(); event.stopPropagation(); }
             const { settlementDetail: kind, detailProject, detailParticipant, detailMonth } = button.dataset;
             const projectId = Number(detailProject);
             if (!projectId) return;
             if (kind === 'funding') openParticipantFundingDetails(projectId, detailParticipant, detailMonth);
             else openProjectSettlementDetails(projectId, kind, detailParticipant, detailMonth);
-        });
+        }
 
         function closeProjectOperationsModal() {
             const modal = document.getElementById('project-operations-modal');
